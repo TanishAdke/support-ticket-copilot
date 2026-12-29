@@ -1,4 +1,4 @@
-# Account & Password Reset Policy (Starter Sample)
+# Account & Password Reset Policy
 
 Customers can reset their password from the **Sign-In → Forgot Password** link.
 Reset links remain valid for **30 minutes** and can be used once.

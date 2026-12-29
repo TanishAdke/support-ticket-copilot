@@ -73,7 +73,7 @@ def create_app() -> FastAPI:
             "mode": "copilot-draft-only",
             "languages": ["en", "ru"],
             "max_tool_iterations": settings.max_tool_iterations,
-            "milestone": "M3-orchestrator-and-router",
+            "milestone": "M4-stratified-evals",
         }
 
     @app.get("/api/kb")
@@ -234,6 +234,22 @@ def create_app() -> FastAPI:
                 (limit,),
             ).fetchall()
         return {"count": len(rows), "events": [dict(row) for row in rows]}
+
+    @app.get("/api/eval-runs")
+    def list_eval_runs(limit: Annotated[int, Query(ge=1, le=50)] = 20) -> dict[str, object]:
+        seed_db(settings.resolved_database_path)
+        with get_connection(settings.resolved_database_path) as conn:
+            rows = conn.execute(
+                """
+                SELECT run_id, prompt_version, retriever_name, router_policy,
+                       llm_mode, summary_json, created_at
+                FROM eval_runs
+                ORDER BY created_at DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return {"count": len(rows), "runs": [dict(row) for row in rows]}
 
     return app
 

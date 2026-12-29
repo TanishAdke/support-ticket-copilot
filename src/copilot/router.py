@@ -77,14 +77,13 @@ _ORDER_TERMS = (
     "where is order",
     "order status",
     "shipping status",
-    "delivery window",
-    "eta",
-    "tracking",
+    "track my order",
+    "my parcel",
     "статус заказа",
     "где сейчас заказ",
     "где мой заказ",
-    "сроки доставки",
-    "доставка",
+    "когда приедет",
+    "моя посылка",
 )
 
 _AMBIGUOUS_TERMS = (

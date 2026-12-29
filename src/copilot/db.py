@@ -5,6 +5,8 @@ storage isolated behind one module so moving to PostgreSQL later stays localized
 """
 
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 SCHEMA_SQL = """
@@ -102,13 +104,17 @@ _APPROVAL_TOKEN_COLUMNS: tuple[tuple[str, str], ...] = (
 )
 
 
-def get_connection(db_path: Path) -> sqlite3.Connection:
+@contextmanager
+def get_connection(db_path: Path) -> Iterator[sqlite3.Connection]:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL;")
     conn.execute("PRAGMA foreign_keys=ON;")
-    return conn
+    try:
+        yield conn
+    finally:
+        conn.close()
 
 
 def _ensure_additive_columns(conn: sqlite3.Connection) -> None:

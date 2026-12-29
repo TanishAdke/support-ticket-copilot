@@ -20,6 +20,8 @@ jobs:
         run: uv run ruff check src tests
       - name: Run pytest
         run: uv run pytest -v
+      - name: Run 40-ticket stratified eval safety gate
+        run: uv run python -m copilot.eval.runner --fail-on-safety
 
   frontend:
     runs-on: ubuntu-latest

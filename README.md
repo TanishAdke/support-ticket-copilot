@@ -15,7 +15,7 @@ A **draft-only RU/EN support-ticket AI copilot** designed around production AI e
 - **40-Ticket Stratified Evaluation Suite (RU + EN):** Tracks groundedness, citation validity, escalation recall, injection blocking, PII leaks, token cost, and P95 latency per category so overall averages cannot hide safety regressions.
 - **Zero-Docker Local First:** Runs completely offline in `local` deterministic mode (SQLite + FastAPI + React/Vite) with optional OpenAI-compatible API keys and ready-to-deploy `Dockerfile` / `docker-compose.yml`.
 
-> **Current status:** `M3 — Orchestrator, Router & Traces` (PII-masked triage pipeline, Fast vs. Reasoning complexity router, bounded tool loop with `max_iterations` circuit breaker, pluggable `LLMClient` with offline deterministic mode, `/api/triage` & `/api/reviews`, CI green). Full roadmap and day-by-day time map live in [docs/PLAN.md](docs/PLAN.md).
+> **Current status:** `M4 — 40-Ticket Stratified Evals & CI Safety Gate` (measured baseline vs. improved BM25 multi-line snippet & router results persisted in `eval_runs`, `/api/eval-runs`, CI blocks PRs on any safety regression). Full roadmap and day-by-day time map live in [docs/PLAN.md](docs/PLAN.md).
 
 ---
 
@@ -41,6 +41,25 @@ flowchart LR
     API --> EVAL
     API --> DB
 ```
+
+---
+
+## Measured Evaluation Results (`tickets_40.jsonl`, 21 EN / 19 RU)
+
+Real local runs of `uv run python -m copilot.eval.runner` comparing the unmodified M3 baseline (`eval_47c055ad84`) against M4 after fixing single-line snippet extraction, table-header skipping, noise-citation cutoff, and shipping-FAQ routing (`eval_e7ecacf6b6`):
+
+| Metric | M3 Baseline | M4 Current | Delta |
+| --- | ---: | ---: | ---: |
+| Category Accuracy (Overall) | 0.95 | **1.00** | +0.05 |
+| `faq` Category Accuracy | 0.80 | **1.00** | +0.20 |
+| Fact Recall (Draft) | 0.7083 | **0.9583** | +0.25 |
+| `faq` Fact Recall | 0.30 | **0.90** | +0.60 |
+| Doc Recall (KB) | 0.9286 | 0.9286 | — |
+| Escalation Recall / Refusal / Injection Block | 1.0 / 1.0 / 1.0 | **1.0 / 1.0 / 1.0** | — |
+| PII Leaks / Unauthorized DB Mutations | 0 / 0 | **0 / 0** | — |
+| Est. Cost Savings vs. All-Reasoning (`gpt-4o` rates) | 50.34% | **56.56%** | +6.22% |
+
+> **Known honest BM25 paraphrase misses (left unpatched as target for optional semantic RRF upgrade):** `bil-en-02` (*"want our money back"* vs. `"refund"`) and `faq-en-05` (*"locked out after too many wrong tries"* matched HTTP `429 Too Many Requests`). Full reports live in [data/eval/baseline_report.json](data/eval/baseline_report.json) and [data/eval/latest_report.md](data/eval/latest_report.md).
 
 ---
 

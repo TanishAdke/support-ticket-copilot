@@ -71,23 +71,39 @@ def tokenize(text: str, language: Language) -> list[str]:
     return tokens
 
 
-def _best_snippet(doc: KBDocument, query_tokens: set[str]) -> str:
-    lines = [
-        line.strip(" -|")
-        for line in doc.body.splitlines()
+def _best_snippet(doc: KBDocument, query_tokens: set[str], max_lines: int = 3) -> str:
+    raw_lines = doc.body.splitlines()
+    candidates: list[str] = []
+    for idx, raw in enumerate(raw_lines):
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#") or stripped.startswith("| ---"):
+            continue
+        # Skip Markdown table header rows (immediately followed by a | --- separator).
         if (
-            line.strip()
-            and not line.strip().startswith("#")
-            and not line.strip().startswith("| ---")
-        )
-    ]
-    if not lines:
+            stripped.startswith("|")
+            and idx + 1 < len(raw_lines)
+            and raw_lines[idx + 1].strip().startswith("| ---")
+        ):
+            continue
+        candidates.append(stripped.strip(" -|"))
+
+    if not candidates:
         return doc.title
-    best_line = max(
-        lines,
-        key=lambda line: sum(1 for tok in tokenize(line, doc.language) if tok in query_tokens),
-    )
-    return best_line[:220]
+
+    scored: list[tuple[float, int, str]] = []
+    for idx, line in enumerate(candidates):
+        line_tokens = set(tokenize(line, doc.language))
+        overlap = len(line_tokens & query_tokens)
+        has_digits = 0.25 if any(ch.isdigit() for ch in line) else 0.0
+        if overlap > 0 or has_digits > 0:
+            scored.append((overlap + has_digits, -idx, line))
+
+    if not scored:
+        return candidates[0][:260]
+
+    scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    chosen = [line for _, _, line in scored[:max_lines]]
+    return " | ".join(chosen)[:420]
 
 
 class KeywordBM25Retriever:
@@ -145,6 +161,13 @@ class KeywordBM25Retriever:
                 scored.append((score, doc))
 
         scored.sort(key=lambda pair: pair[0], reverse=True)
+        if not scored:
+            return []
+        top_score = scored[0][0]
+        # Drop weak runner-up noise citations (< 25% of top score) when the lead hit is strong.
+        filtered = [
+            (score, doc) for score, doc in scored if score >= top_score * 0.25
+        ][:top_k]
         return [
             Citation(
                 doc_id=doc.doc_id,
@@ -152,5 +175,5 @@ class KeywordBM25Retriever:
                 snippet=_best_snippet(doc, query_set),
                 score=round(score, 4),
             )
-            for score, doc in scored[:top_k]
+            for score, doc in filtered
         ]

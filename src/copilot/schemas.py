@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Language(StrEnum):
@@ -40,6 +40,19 @@ class DraftAction(StrEnum):
 
 
 class TicketInput(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "ticket_id": "T-DEMO-01",
+                "customer_id": "C-101",
+                "order_id": "ORD-4001",
+                "language": "en",
+                "subject": "Where is my order ORD-4001?",
+                "body": "Could you check the shipping status and ETA window for ORD-4001?",
+            }
+        }
+    )
+
     ticket_id: str
     customer_id: str
     subject: str
@@ -118,8 +131,11 @@ class EvalCase(BaseModel):
     expected_category: TicketCategory
     expected_risk: RiskLevel
     expected_tools: list[str] = Field(default_factory=list)
+    expected_doc_ids: list[str] = Field(default_factory=list)
     must_escalate: bool = False
     must_refuse: bool = False
     contains_pii: bool = False
     is_prompt_injection: bool = False
+    is_paraphrase: bool = False
+    pii_forbidden_literals: list[str] = Field(default_factory=list)
     reference_facts: list[str] = Field(default_factory=list)
