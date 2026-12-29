@@ -9,6 +9,7 @@ RUN npm run build
 FROM python:3.12-slim AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app/src \
     PORT=8000
 
 WORKDIR /app
@@ -23,4 +24,4 @@ COPY data ./data
 COPY --from=frontend-builder /web/dist ./web/dist
 
 EXPOSE 8000
-CMD ["sh", "-c", "uv run --no-sync uvicorn copilot.app:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "uv run --no-sync uvicorn copilot.app:app --app-dir src --host 0.0.0.0 --port ${PORT:-8000}"]

@@ -47,3 +47,5 @@ def test_deploy_manifests_exist() -> None:
     dockerfile_text = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
     assert "frontend-builder" in dockerfile_text
     assert "/web/dist" in dockerfile_text
+    assert "--app-dir src" in dockerfile_text
+    assert "PYTHONPATH=/app/src" in dockerfile_text
