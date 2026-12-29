@@ -15,7 +15,7 @@ A **draft-only RU/EN support-ticket AI copilot** designed around production AI e
 - **40-Ticket Stratified Evaluation Suite (RU + EN):** Tracks groundedness, citation validity, escalation recall, injection blocking, PII leaks, token cost, and P95 latency per category so overall averages cannot hide safety regressions.
 - **Zero-Docker Local First:** Runs completely offline in `local` deterministic mode (SQLite + FastAPI + React/Vite) with optional OpenAI-compatible API keys and ready-to-deploy `Dockerfile` / `docker-compose.yml`.
 
-> **Current status:** `M0 — Foundation` (executable plan, schemas, SQLite WAL DB, FastAPI shell, React 19/Vite/Tailwind UI shell, smoke tests, and CI green). Full roadmap and day-by-day time map live in [docs/PLAN.md](docs/PLAN.md).
+> **Current status:** `M1 — Seed Data & PII Gate` (10 RU/EN KB policy docs, idempotent SQLite seeding for 6 customers / 6 orders / 12 tickets, Luhn-checked PII & secret redaction gate, `/api/kb` & `/api/tickets` endpoints, CI green). Full roadmap and day-by-day time map live in [docs/PLAN.md](docs/PLAN.md).
 
 ---
 
