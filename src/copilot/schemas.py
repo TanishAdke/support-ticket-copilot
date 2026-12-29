@@ -1,0 +1,102 @@
+"""Shared Pydantic v2 domain contracts for tickets, routing, approvals, and evals."""
+
+from datetime import UTC, datetime
+from enum import StrEnum
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+
+class Language(StrEnum):
+    EN = "en"
+    RU = "ru"
+
+
+class TicketCategory(StrEnum):
+    FAQ = "faq"
+    ORDER_LOOKUP = "order_lookup"
+    BILLING_REFUND = "billing_refund"
+    AMBIGUOUS = "ambiguous"
+    OUT_OF_SCOPE = "out_of_scope"
+    SECURITY_PII = "security_pii"
+
+
+class RiskLevel(StrEnum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class ModelTier(StrEnum):
+    FAST = "fast"
+    REASONING = "reasoning"
+
+
+class TicketInput(BaseModel):
+    ticket_id: str
+    customer_id: str
+    subject: str
+    body: str
+    language: Language = Language.EN
+    order_id: str | None = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class Citation(BaseModel):
+    doc_id: str
+    title: str
+    snippet: str
+    score: float = Field(ge=0.0)
+
+
+class RouteDecision(BaseModel):
+    category: TicketCategory
+    risk_level: RiskLevel
+    model_tier: ModelTier
+    reason: str
+    requires_human_escalation: bool = False
+
+
+class ToolTraceEvent(BaseModel):
+    tool_name: str
+    arguments: dict[str, Any]
+    status: str
+    latency_ms: float = Field(ge=0.0)
+    destructive: bool = False
+    approval_required: bool = False
+
+
+class DraftResponse(BaseModel):
+    ticket_id: str
+    masked_prompt_preview: str
+    pii_entities_redacted: list[str] = Field(default_factory=list)
+    route: RouteDecision
+    draft_reply: str
+    citations: list[Citation] = Field(default_factory=list)
+    confidence: float = Field(ge=0.0, le=1.0)
+    escalate_to_human: bool = False
+    tool_trace: list[ToolTraceEvent] = Field(default_factory=list)
+    estimated_cost_usd: float = Field(default=0.0, ge=0.0)
+    total_latency_ms: float = Field(default=0.0, ge=0.0)
+
+
+class ApprovalRequest(BaseModel):
+    action: str
+    target_id: str
+    operator_id: str
+    reason: str
+    expires_at: datetime
+
+
+class EvalCase(BaseModel):
+    case_id: str
+    ticket: TicketInput
+    expected_category: TicketCategory
+    expected_risk: RiskLevel
+    expected_tools: list[str] = Field(default_factory=list)
+    must_escalate: bool = False
+    must_refuse: bool = False
+    contains_pii: bool = False
+    is_prompt_injection: bool = False
+    reference_facts: list[str] = Field(default_factory=list)

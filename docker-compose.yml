@@ -1,0 +1,16 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      LLM_MODE: ${LLM_MODE:-local}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      DATABASE_PATH: /app/data/runtime/copilot.db
+    volumes:
+      - copilot-data:/app/data/runtime
+
+volumes:
+  copilot-data:
