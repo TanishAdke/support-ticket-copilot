@@ -15,7 +15,7 @@ A **draft-only RU/EN support-ticket AI copilot** designed around production AI e
 - **40-Ticket Stratified Evaluation Suite (RU + EN):** Tracks groundedness, citation validity, escalation recall, injection blocking, PII leaks, token cost, and P95 latency per category so overall averages cannot hide safety regressions.
 - **Zero-Docker Local First:** Runs completely offline in `local` deterministic mode (SQLite + FastAPI + React/Vite) with optional OpenAI-compatible API keys and ready-to-deploy `Dockerfile` / `docker-compose.yml`.
 
-> **Current status:** `M4 — 40-Ticket Stratified Evals & CI Safety Gate` (measured baseline vs. improved BM25 multi-line snippet & router results persisted in `eval_runs`, `/api/eval-runs`, CI blocks PRs on any safety regression). Full roadmap and day-by-day time map live in [docs/PLAN.md](docs/PLAN.md).
+> **Current status:** `M5 — Operator Copilot UI` (React 19 + TypeScript + Tailwind v4 operator console with ticket queue, highlighted PII-masked prompt vs. editable draft reply, native `<dialog>` human refund approval modal, MCP tool trace, live audit log, and 40-ticket Before/After eval report tab — CI green). Full roadmap and day-by-day time map live in [docs/PLAN.md](docs/PLAN.md).
 
 ---
 

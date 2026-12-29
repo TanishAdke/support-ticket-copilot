@@ -1,5 +1,6 @@
 """FastAPI entrypoint for the Support-Ticket AI Copilot."""
 
+import json
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Annotated
@@ -9,12 +10,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from copilot import __version__
-from copilot.config import get_settings
+from copilot.config import REPO_ROOT, get_settings
 from copilot.db import get_connection
 from copilot.guardrails.approval import ApprovalError, append_audit_log, issue_approval_token
 from copilot.guardrails.pii import redact_pii
 from copilot.interfaces import OperatorContext, OperatorRole
 from copilot.kb import load_kb_documents
+from copilot.mcp_server.handlers import get_order_tool, issue_refund_tool
 from copilot.orchestrator import triage_ticket
 from copilot.schemas import DraftResponse, DraftReviewInput, Language, TicketInput
 from copilot.seed import seed_db
@@ -27,6 +29,14 @@ class IssueApprovalBody(BaseModel):
     operator_id: str = "operator-local"
     operator_role: OperatorRole = OperatorRole.OPERATOR
     tenant_id: str = "default"
+    idempotency_key: str | None = None
+
+
+class ExecuteRefundBody(BaseModel):
+    order_id: str
+    amount: float
+    reason: str
+    approval_token: str
     idempotency_key: str | None = None
 
 
@@ -73,7 +83,7 @@ def create_app() -> FastAPI:
             "mode": "copilot-draft-only",
             "languages": ["en", "ru"],
             "max_tool_iterations": settings.max_tool_iterations,
-            "milestone": "M4-stratified-evals",
+            "milestone": "M5-operator-ui",
         }
 
     @app.get("/api/kb")
@@ -250,6 +260,48 @@ def create_app() -> FastAPI:
                 (limit,),
             ).fetchall()
         return {"count": len(rows), "runs": [dict(row) for row in rows]}
+
+    @app.get("/api/orders/{order_id}")
+    def get_order(order_id: str) -> dict[str, object]:
+        seed_db(settings.resolved_database_path)
+        return get_order_tool(order_id, db_path=settings.resolved_database_path)
+
+    @app.post("/api/actions/issue-refund")
+    def execute_refund(body: ExecuteRefundBody) -> dict[str, object]:
+        try:
+            return issue_refund_tool(
+                order_id=body.order_id,
+                amount=body.amount,
+                reason=body.reason,
+                approval_token=body.approval_token,
+                idempotency_key=body.idempotency_key,
+                db_path=settings.resolved_database_path,
+                secret=settings.approval_secret,
+            )
+        except ApprovalError as exc:
+            raise HTTPException(
+                status_code=exc.status_code,
+                detail={"code": exc.code, "message": exc.message},
+            ) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail={"message": str(exc)}) from exc
+
+    @app.get("/api/eval-report")
+    def get_eval_report() -> dict[str, object]:
+        eval_dir = REPO_ROOT / "data" / "eval"
+        latest_path = eval_dir / "latest_report.json"
+        baseline_path = eval_dir / "baseline_report.json"
+        latest = (
+            json.loads(latest_path.read_text(encoding="utf-8"))
+            if latest_path.is_file()
+            else None
+        )
+        baseline = (
+            json.loads(baseline_path.read_text(encoding="utf-8"))
+            if baseline_path.is_file()
+            else None
+        )
+        return {"baseline": baseline, "latest": latest}
 
     return app
 
