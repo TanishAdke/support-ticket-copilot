@@ -33,6 +33,12 @@ class ModelTier(StrEnum):
     REASONING = "reasoning"
 
 
+class DraftAction(StrEnum):
+    APPROVED = "approved"
+    EDITED = "edited"
+    REJECTED = "rejected"
+
+
 class TicketInput(BaseModel):
     ticket_id: str
     customer_id: str
@@ -79,6 +85,20 @@ class DraftResponse(BaseModel):
     tool_trace: list[ToolTraceEvent] = Field(default_factory=list)
     estimated_cost_usd: float = Field(default=0.0, ge=0.0)
     total_latency_ms: float = Field(default=0.0, ge=0.0)
+    prompt_version: str = "v1"
+    retriever_name: str = "unconfigured"
+    router_policy: str = "v1"
+
+
+class DraftReviewInput(BaseModel):
+    """Operator feedback record (captures edits/rejections as future eval or SFT/DPO data)."""
+
+    ticket_id: str
+    draft_text: str
+    final_text: str
+    action: DraftAction
+    operator_id: str
+    prompt_version: str = "v1"
 
 
 class ApprovalRequest(BaseModel):
@@ -87,6 +107,9 @@ class ApprovalRequest(BaseModel):
     operator_id: str
     reason: str
     expires_at: datetime
+    operator_role: str = "operator"
+    tenant_id: str = "default"
+    idempotency_key: str | None = None
 
 
 class EvalCase(BaseModel):

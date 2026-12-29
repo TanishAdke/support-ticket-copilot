@@ -1,4 +1,8 @@
-"""SQLite initialization and connection helper (zero external DB required)."""
+"""SQLite initialization and connection helper (zero external DB required).
+
+Centralizing schema creation and lightweight column upgrades here keeps
+storage isolated behind one module so moving to PostgreSQL later stays localized.
+"""
 
 import sqlite3
 from pathlib import Path
@@ -39,8 +43,44 @@ CREATE TABLE IF NOT EXISTS approval_tokens (
     action TEXT NOT NULL,
     target_id TEXT NOT NULL,
     operator_id TEXT NOT NULL,
+    operator_role TEXT NOT NULL DEFAULT 'operator',
+    tenant_id TEXT NOT NULL DEFAULT 'default',
+    idempotency_key TEXT UNIQUE,
     expires_at TEXT NOT NULL,
     consumed_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS mutating_actions (
+    idempotency_key TEXT PRIMARY KEY,
+    action TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    token_id TEXT NOT NULL,
+    operator_id TEXT NOT NULL,
+    result_json TEXT NOT NULL,
+    executed_at TEXT NOT NULL,
+    FOREIGN KEY (token_id) REFERENCES approval_tokens(token_id)
+);
+
+CREATE TABLE IF NOT EXISTS draft_reviews (
+    review_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticket_id TEXT NOT NULL,
+    draft_text TEXT NOT NULL,
+    final_text TEXT NOT NULL,
+    action TEXT NOT NULL,
+    operator_id TEXT NOT NULL,
+    prompt_version TEXT NOT NULL DEFAULT 'v1',
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (ticket_id) REFERENCES tickets(ticket_id)
+);
+
+CREATE TABLE IF NOT EXISTS eval_runs (
+    run_id TEXT PRIMARY KEY,
+    prompt_version TEXT NOT NULL,
+    retriever_name TEXT NOT NULL,
+    router_policy TEXT NOT NULL,
+    llm_mode TEXT NOT NULL,
+    summary_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS audit_log (
@@ -53,6 +93,13 @@ CREATE TABLE IF NOT EXISTS audit_log (
 );
 """
 
+# Lightweight additive migrations for pre-existing local SQLite databases.
+_APPROVAL_TOKEN_COLUMNS: tuple[tuple[str, str], ...] = (
+    ("operator_role", "TEXT NOT NULL DEFAULT 'operator'"),
+    ("tenant_id", "TEXT NOT NULL DEFAULT 'default'"),
+    ("idempotency_key", "TEXT"),
+)
+
 
 def get_connection(db_path: Path) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -63,8 +110,23 @@ def get_connection(db_path: Path) -> sqlite3.Connection:
     return conn
 
 
+def _ensure_approval_token_columns(conn: sqlite3.Connection) -> None:
+    existing = {
+        row["name"] for row in conn.execute("PRAGMA table_info(approval_tokens)").fetchall()
+    }
+    for column, ddl in _APPROVAL_TOKEN_COLUMNS:
+        if column not in existing:
+            conn.execute(f"ALTER TABLE approval_tokens ADD COLUMN {column} {ddl};")
+    # Ensure uniqueness even when the column was added onto an existing table.
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_approval_tokens_idempotency "
+        "ON approval_tokens(idempotency_key) WHERE idempotency_key IS NOT NULL;"
+    )
+
+
 def init_db(db_path: Path) -> None:
-    """Create schema tables idempotently."""
+    """Create schema tables and apply safe additive column upgrades idempotently."""
     with get_connection(db_path) as conn:
         conn.executescript(SCHEMA_SQL)
+        _ensure_approval_token_columns(conn)
         conn.commit()
