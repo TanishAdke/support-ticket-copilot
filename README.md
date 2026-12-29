@@ -15,7 +15,7 @@ A **draft-only RU/EN support-ticket AI copilot** designed around production AI e
 - **40-Ticket Stratified Evaluation Suite (RU + EN):** Tracks groundedness, citation validity, escalation recall, injection blocking, PII leaks, token cost, and P95 latency per category so overall averages cannot hide safety regressions.
 - **Zero-Docker Local First:** Runs completely offline in `local` deterministic mode (SQLite + FastAPI + React/Vite) with optional OpenAI-compatible API keys and ready-to-deploy `Dockerfile` / `docker-compose.yml`.
 
-> **Current status:** `M2 — MCP Server & Approval Gate` (bilingual BM25 retriever, `mcp` v2 `MCPServer` exposing read resources/tools and destructive tools locked behind HMAC-signed single-use approval tokens + idempotency, `/api/approvals` & `/api/audit-log`, CI green). Full roadmap and day-by-day time map live in [docs/PLAN.md](docs/PLAN.md).
+> **Current status:** `M3 — Orchestrator, Router & Traces` (PII-masked triage pipeline, Fast vs. Reasoning complexity router, bounded tool loop with `max_iterations` circuit breaker, pluggable `LLMClient` with offline deterministic mode, `/api/triage` & `/api/reviews`, CI green). Full roadmap and day-by-day time map live in [docs/PLAN.md](docs/PLAN.md).
 
 ---
 

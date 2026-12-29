@@ -1,6 +1,7 @@
 """FastAPI entrypoint for the Support-Ticket AI Copilot."""
 
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Query
@@ -10,11 +11,12 @@ from pydantic import BaseModel
 from copilot import __version__
 from copilot.config import get_settings
 from copilot.db import get_connection
-from copilot.guardrails.approval import ApprovalError, issue_approval_token
+from copilot.guardrails.approval import ApprovalError, append_audit_log, issue_approval_token
 from copilot.guardrails.pii import redact_pii
 from copilot.interfaces import OperatorContext, OperatorRole
 from copilot.kb import load_kb_documents
-from copilot.schemas import Language
+from copilot.orchestrator import triage_ticket
+from copilot.schemas import DraftResponse, DraftReviewInput, Language, TicketInput
 from copilot.seed import seed_db
 
 
@@ -71,7 +73,7 @@ def create_app() -> FastAPI:
             "mode": "copilot-draft-only",
             "languages": ["en", "ru"],
             "max_tool_iterations": settings.max_tool_iterations,
-            "milestone": "M2-mcp-and-approvals",
+            "milestone": "M3-orchestrator-and-router",
         }
 
     @app.get("/api/kb")
@@ -118,6 +120,82 @@ def create_app() -> FastAPI:
                 }
             )
         return {"count": len(items), "tickets": items}
+
+    @app.post("/api/triage", response_model=DraftResponse)
+    def triage_custom_ticket(ticket: TicketInput) -> DraftResponse:
+        return triage_ticket(ticket, db_path=settings.resolved_database_path)
+
+    @app.post("/api/triage/{ticket_id}", response_model=DraftResponse)
+    def triage_saved_ticket(ticket_id: str) -> DraftResponse:
+        seed_db(settings.resolved_database_path)
+        with get_connection(settings.resolved_database_path) as conn:
+            row = conn.execute(
+                """
+                SELECT ticket_id, customer_id, order_id, language, subject, body, created_at
+                FROM tickets
+                WHERE ticket_id = ?
+                """,
+                (ticket_id.strip().upper(),),
+            ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail=f"Ticket '{ticket_id}' not found.")
+
+        ticket = TicketInput(
+            ticket_id=row["ticket_id"],
+            customer_id=row["customer_id"],
+            order_id=row["order_id"],
+            language=Language(row["language"]),
+            subject=row["subject"],
+            body=row["body"],
+            created_at=datetime.fromisoformat(row["created_at"].replace("Z", "+00:00")),
+        )
+        return triage_ticket(ticket, db_path=settings.resolved_database_path)
+
+    @app.post("/api/reviews")
+    def submit_draft_review(review: DraftReviewInput) -> dict[str, object]:
+        seed_db(settings.resolved_database_path)
+        now_iso = datetime.now(UTC).isoformat()
+        with get_connection(settings.resolved_database_path) as conn:
+            ticket_exists = conn.execute(
+                "SELECT 1 FROM tickets WHERE ticket_id = ?",
+                (review.ticket_id,),
+            ).fetchone()
+            if ticket_exists is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"Ticket '{review.ticket_id}' not found.",
+                )
+            cursor = conn.execute(
+                """
+                INSERT INTO draft_reviews
+                    (ticket_id, draft_text, final_text, action, operator_id,
+                     prompt_version, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    review.ticket_id,
+                    review.draft_text,
+                    review.final_text,
+                    review.action.value,
+                    review.operator_id,
+                    review.prompt_version,
+                    now_iso,
+                ),
+            )
+            append_audit_log(
+                conn,
+                ticket_id=review.ticket_id,
+                actor=review.operator_id,
+                event_type="draft_reviewed",
+                payload={"action": review.action.value, "prompt_version": review.prompt_version},
+            )
+            conn.commit()
+        return {
+            "review_id": cursor.lastrowid,
+            "ticket_id": review.ticket_id,
+            "action": review.action.value,
+            "created_at": now_iso,
+        }
 
     @app.post("/api/approvals")
     def create_approval(body: IssueApprovalBody) -> dict[str, str]:
