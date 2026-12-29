@@ -102,7 +102,7 @@ def _best_snippet(doc: KBDocument, query_tokens: set[str], max_lines: int = 3) -
         return candidates[0][:260]
 
     scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
-    chosen = [line for _, _, line in scored[:max_lines]]
+    chosen = [line.replace("**", "").strip() for _, _, line in scored[:max_lines]]
     return " | ".join(chosen)[:420]
 
 

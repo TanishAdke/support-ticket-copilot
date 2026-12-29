@@ -312,7 +312,7 @@ export default function App() {
             </aside>
 
             {/* Right Copilot Workspace */}
-            <section className="space-y-4">
+            <section className="min-w-0 space-y-4">
               {selectedTicket && (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4">
                   <div>
@@ -414,7 +414,7 @@ export default function App() {
 
                   {/* Masked Prompt vs Editable Draft */}
                   <div className="grid gap-4 xl:grid-cols-2">
-                    <article className="space-y-2 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
+                    <article className="min-w-0 space-y-2 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
                       <div className="flex items-center justify-between gap-2">
                         <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
                           Masked Prompt (Safe for LLM)
@@ -434,7 +434,7 @@ export default function App() {
                       </div>
                     </article>
 
-                    <article className="space-y-2 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
+                    <article className="min-w-0 space-y-2 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
                       <div className="flex items-center justify-between gap-2">
                         <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
                           Operator Draft Reply (Editable)
@@ -478,7 +478,7 @@ export default function App() {
 
                   {/* Tool Trace & Citations */}
                   <div className="grid gap-4 xl:grid-cols-2">
-                    <article className="space-y-2 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
+                    <article className="min-w-0 space-y-2 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
                       <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-400">
                         <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
                         MCP Tool Trace ({draft.tool_trace.length})
@@ -518,7 +518,7 @@ export default function App() {
                       </ol>
                     </article>
 
-                    <article className="space-y-2 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
+                    <article className="min-w-0 space-y-2 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
                       <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
                         KB Citations ({draft.citations.length})
                       </h3>

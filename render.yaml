@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: support-ticket-copilot
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: LLM_MODE
+        value: local
+      - key: DATABASE_PATH
+        value: /app/data/runtime/copilot.db
+      - key: APPROVAL_SECRET
+        generateValue: true

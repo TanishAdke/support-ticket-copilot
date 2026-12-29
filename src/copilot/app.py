@@ -7,6 +7,8 @@ from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from copilot import __version__
@@ -83,7 +85,7 @@ def create_app() -> FastAPI:
             "mode": "copilot-draft-only",
             "languages": ["en", "ru"],
             "max_tool_iterations": settings.max_tool_iterations,
-            "milestone": "M5-operator-ui",
+            "milestone": "M6-deploy-ready",
         }
 
     @app.get("/api/kb")
@@ -302,6 +304,17 @@ def create_app() -> FastAPI:
             else None
         )
         return {"baseline": baseline, "latest": latest}
+
+    # Serve built Operator Copilot UI (web/dist) when present for single-container deploys.
+    web_dist = REPO_ROOT / "web" / "dist"
+    assets_dir = web_dist / "assets"
+    index_html = web_dist / "index.html"
+    if assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=assets_dir), name="web-assets")
+    if index_html.is_file():
+        @app.get("/", include_in_schema=False)
+        def serve_ui_root() -> FileResponse:
+            return FileResponse(index_html)
 
     return app
 
