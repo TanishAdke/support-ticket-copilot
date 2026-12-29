@@ -5,7 +5,10 @@
 ![MCP](https://img.shields.io/badge/MCP-v2%20Tool%20Sandboxing-6E56CF?style=flat-square)
 ![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=111)
 ![CI](https://img.shields.io/github/actions/workflow/status/TanishAdke/support-ticket-copilot/ci.yml?style=flat-square&label=CI)
+![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-46E3B7?style=flat-square&logo=render&logoColor=111)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
+
+**Live Demo:** [support-ticket-copilot-zhfg.onrender.com](https://support-ticket-copilot-zhfg.onrender.com) · **API Docs:** [/docs](https://support-ticket-copilot-zhfg.onrender.com/docs) *(Render free tier may take ~50s to wake after inactivity.)*
 
 A **draft-only RU/EN support-ticket AI copilot** built around production AI engineering fundamentals rather than a raw chat wrapper:
 
@@ -23,7 +26,7 @@ A **draft-only RU/EN support-ticket AI copilot** built around production AI engi
 
 ![Support-Ticket AI Copilot operator console showing ticket queue, route/cost strip, masked prompt, editable draft reply, MCP tool trace, and KB citations](docs/screenshots/copilot-queue.png)
 
-*(Captured from the live single-server build served directly by FastAPI at `http://127.0.0.1:8010/`.)*
+*(Captured from the live single-server build served directly by FastAPI — try it live at [support-ticket-copilot-zhfg.onrender.com](https://support-ticket-copilot-zhfg.onrender.com).)*
 
 ---
 
