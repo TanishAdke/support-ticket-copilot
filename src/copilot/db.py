@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS customers (
     customer_id TEXT PRIMARY KEY,
     full_name TEXT NOT NULL,
     email TEXT NOT NULL,
-    tier TEXT NOT NULL DEFAULT 'standard'
+    tier TEXT NOT NULL DEFAULT 'standard',
+    account_status TEXT NOT NULL DEFAULT 'active'
 );
 
 CREATE TABLE IF NOT EXISTS orders (
@@ -110,7 +111,15 @@ def get_connection(db_path: Path) -> sqlite3.Connection:
     return conn
 
 
-def _ensure_approval_token_columns(conn: sqlite3.Connection) -> None:
+def _ensure_additive_columns(conn: sqlite3.Connection) -> None:
+    customer_cols = {
+        row["name"] for row in conn.execute("PRAGMA table_info(customers)").fetchall()
+    }
+    if "account_status" not in customer_cols:
+        conn.execute(
+            "ALTER TABLE customers ADD COLUMN account_status TEXT NOT NULL DEFAULT 'active';"
+        )
+
     existing = {
         row["name"] for row in conn.execute("PRAGMA table_info(approval_tokens)").fetchall()
     }
@@ -128,5 +137,5 @@ def init_db(db_path: Path) -> None:
     """Create schema tables and apply safe additive column upgrades idempotently."""
     with get_connection(db_path) as conn:
         conn.executescript(SCHEMA_SQL)
-        _ensure_approval_token_columns(conn)
+        _ensure_additive_columns(conn)
         conn.commit()

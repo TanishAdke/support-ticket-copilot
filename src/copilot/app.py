@@ -3,16 +3,29 @@
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
 from copilot import __version__
 from copilot.config import get_settings
 from copilot.db import get_connection
+from copilot.guardrails.approval import ApprovalError, issue_approval_token
 from copilot.guardrails.pii import redact_pii
+from copilot.interfaces import OperatorContext, OperatorRole
 from copilot.kb import load_kb_documents
 from copilot.schemas import Language
 from copilot.seed import seed_db
+
+
+class IssueApprovalBody(BaseModel):
+    action: str
+    target_id: str
+    reason: str
+    operator_id: str = "operator-local"
+    operator_role: OperatorRole = OperatorRole.OPERATOR
+    tenant_id: str = "default"
+    idempotency_key: str | None = None
 
 
 @asynccontextmanager
@@ -58,7 +71,7 @@ def create_app() -> FastAPI:
             "mode": "copilot-draft-only",
             "languages": ["en", "ru"],
             "max_tool_iterations": settings.max_tool_iterations,
-            "milestone": "M1-seed-and-pii",
+            "milestone": "M2-mcp-and-approvals",
         }
 
     @app.get("/api/kb")
@@ -105,6 +118,44 @@ def create_app() -> FastAPI:
                 }
             )
         return {"count": len(items), "tickets": items}
+
+    @app.post("/api/approvals")
+    def create_approval(body: IssueApprovalBody) -> dict[str, str]:
+        context = OperatorContext(
+            operator_id=body.operator_id,
+            role=body.operator_role,
+            tenant_id=body.tenant_id,
+        )
+        try:
+            return issue_approval_token(
+                action=body.action,
+                target_id=body.target_id.strip().upper(),
+                reason=body.reason,
+                context=context,
+                idempotency_key=body.idempotency_key,
+                db_path=settings.resolved_database_path,
+                secret=settings.approval_secret,
+            )
+        except ApprovalError as exc:
+            raise HTTPException(
+                status_code=exc.status_code,
+                detail={"code": exc.code, "message": exc.message},
+            ) from exc
+
+    @app.get("/api/audit-log")
+    def get_audit_log(limit: Annotated[int, Query(ge=1, le=200)] = 50) -> dict[str, object]:
+        seed_db(settings.resolved_database_path)
+        with get_connection(settings.resolved_database_path) as conn:
+            rows = conn.execute(
+                """
+                SELECT id, ticket_id, actor, event_type, payload_json, created_at
+                FROM audit_log
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        return {"count": len(rows), "events": [dict(row) for row in rows]}
 
     return app
 
